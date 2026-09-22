@@ -130,8 +130,10 @@ rotation buttons.
 
 Stock TinyMCE on Plone 6 — no parity port. The custom plugin
 (image-rotate) is *not* coming back. The widget hooks (quick-edit,
-ajax-save) need to be re-wired against TinyMCE if the UX is still
-desired. The custom menu styles configured in `_configureCKeditor`
+ajax-save) are re-wired against TinyMCE: `@@richtext-edit` renders the
+editor, `@@richtext-save` stores the field (CSRF-checked, lock kept
+while the editor is open), `@@richtext-display` renders the field
+again, and `pmQuickEdit*` in `plonemeeting.js` drives them. The custom menu styles configured in `_configureCKeditor`
 (highlight colors, font sizes, table layouts, page-break) translate
 naturally to a TinyMCE `style_formats` config — use the commented
 block as the source of truth for that mapping.

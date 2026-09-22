@@ -231,8 +231,8 @@ stack:
 - [ ] **CKEditor stack** — *not* coming back. Translate the
       commented `_configureCKeditor` `menuStyles` block (highlight
       colours, font sizes, table layouts, page-break) into TinyMCE
-      `style_formats` config. Re-wire the AjaxSave / quick-edit
-      hooks against TinyMCE if the UX is still wanted.
+      `style_formats` config. (The AjaxSave / quick-edit hooks are
+      re-wired against TinyMCE.)
 - [ ] **Scheduled tasks (cron4plone)** — Plone 6 will not use
       `<clock-server>`. Roll our own scheduler (system cron /
       Kubernetes CronJob / Celery beat). The view
@@ -428,9 +428,9 @@ theme is off there). Done:
       `#portal-column-one`) stacks above the content instead of beside it;
       Plone's folder actions render as a button row under the table; on
       item pages the searches portlet is an unstyled bullet list.
-- [ ] Rich text quick-edit (`initRichTextField`, `saveCKeditor`… in
-      `plonemeeting.js`) still calls CKEditor → D.4 TinyMCE item; the
-      pencil icon on rich fields is visible but the action will throw.
+- [x] Rich text quick-edit re-wired on TinyMCE: `@@richtext-edit`,
+      `@@richtext-save`, `@@richtext-display` + `pmQuickEdit*` in
+      `plonemeeting.js` (items, meetings, advices).
 - [ ] `collective.js.tablednd` (meeting items drag & drop, `tableDnD`) is
       excluded (removed `includeDependencies` directive): D.4 item.
 - [ ] `plone.formwidget.masterselect` widget JS and

@@ -23,7 +23,7 @@ help:  ## Displays this help
 
 install-requirements:
 	rm -f .installed.cfg .mr.developer.cfg
-	python3.14 -m venv .
+	python3.14 -m venv --without-scm-ignore-files .
 	bin/python bin/pip install -r requirements.txt
 	# initialize CUSTOM_TMP directory
 	mkdir -p -m 777 /tmp/appy

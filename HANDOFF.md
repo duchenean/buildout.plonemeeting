@@ -1,211 +1,191 @@
-# Session handoff — 2026-09-21 (D.5 closed, D.5bis second pass, D.6 hooks complete)
+# Session handoff — 2026-11-06 (Plone 6.2, item edit form fixed)
 
-Context for the next session (human or LLM). Read together with
-[`TODO.md`](TODO.md) and [`MIGRATION_DATA.md`](MIGRATION_DATA.md).
-Branches: `feature/D-plone6-cutover` (buildout + plonemeeting.core +
-plonemeeting.communes), `plone6` (plonemeeting.restapi, no change this
-session: both residuals were core bugs).
+Context for the next session (human or LLM). Work dir:
+`/home/aduchene/Projects/iMio/pm_next`, buildout branch `plone6`.
+This file replaces `handoff-pm-plone62-2026-11-04.md` (untracked, kept at
+the root until the user agrees to remove it) and the 2026-09-21 handoff
+(Plone 6.1, see git history). [`TODO.md`](TODO.md) and
+[`MIGRATION_DATA.md`](MIGRATION_DATA.md) still hold the D.x plan and the
+D.6 runbook.
 
-## What landed this session (committed)
+## Read first (do not duplicate them)
 
-plonemeeting.core (`feature/D-plone6-cutover`):
-- `6d6754e0e` **restapi residual 1**: `get_dx_attrs` translated a
-  synthetic `title_<field>` msgid; the MeetingItem schema uses the AT-era
-  `PloneMeeting_label_*` msgids so every item attribute title was a raw
-  msgid. It now translates the schema field `title` Message (fallback to
-  `title_<field>` for fields without one). No `imio.pm.locales` work was
-  needed, contrary to the previous handoff.
-- `fd12db0df` **restapi residual 2** (`test_restapi_search_base_search_uid`):
-  not an ordering leak. `PloneMeeting-postInstall` only depended on the
-  `toolset` import step; GenericSetup 4.0 builds the step order from a
-  `set`, so on Python 3 the step ran before `workflow` about 3 runs out
-  of 4 → the one-state workflow did not exist yet → placeful policy chain
-  for Folder skipped + tool role mappings skipped → `searches*` folders
-  under the tool got `simple_publication_workflow` (private) → the
-  dashboard collection was invisible to MeetingManagers → the REST search
-  silently dropped the base collection query. Reproduce any such flake
-  with `PYTHONHASHSEED=1..N`. Fixed by declaring dependencies on
-  `typeinfo`, `workflow`, `rolemap`, `catalog`, `plone.app.registry`.
-- `4953084ee` **D.6 extra state**: `migrations/p4top6/extra_state.py`
-  (py2/py3 JSON codec + per-type attribute lists), `export_p43.py` (script
-  for the 4.3 buildout), import hook restoring `pm_extra_state`.
-- `902158614` **D.6 post-process**: `ToolPloneMeeting.init_meeting_root_folder`
-  / `init_meeting_config_folder` extracted from `createMeetingConfigFolder`;
-  `@@import_pm_post_process` re-applies the user folder setup and rebuilds
-  `categorized_elements`.
+- `/home/aduchene/Projects/iMio/p62-rebase/REPORT.md`: rebase on Chris's
+  iA.Docs 6.2 branches, divergences, test history, "Still to fix in
+  PloneMeeting", "To ask Chris", "Decisions for us". The Layout table is
+  current; some "Still to fix" items were fixed since (field permissions,
+  MetadataFields, history links).
+- `/home/aduchene/Projects/iMio/p62-rebase/upstream-triage/TRIAGE.md`: triage
+  of IMIO master commits, what is ported (section 7), open points after the
+  port (section 8). Per-commit tables: `batch-0..3.md`. Porting rules for
+  subagents: `PORTING_BRIEF.md` (reuse it). Test logs: `logs/`.
+- `/home/aduchene/Projects/iMio/p62-rebase/divergence/<pkg>/review.md`:
+  per-package comparison with Chris's branches.
+- Memory index
+  `~/.claude/projects/-home-aduchene-Projects-iMio-pm-next/memory/MEMORY.md`,
+  especially `project_iadocs_p62_prs.md`, `reference_upstream_audit_routine.md`,
+  `feedback_push_fork_only.md`, `feedback_no_claude_attribution.md`.
+- Ported upstream commits: `git -C src/plonemeeting.core log
+  --format='%h %s%n%b' d84c65374..3718ca991` (38 commits, each with an
+  `Upstream:` line).
+- `src/plonemeeting.core/CLAUDE.md` is out of date (it still says Python 2.7,
+  Archetypes, CKEditor). Trust this file and the code.
 
-buildout (`feature/D-plone6-cutover`):
-- `ae8f6f6` runbook update + `patches/src-wip/` (diffs of the uncommitted
-  P6 fixes in the 20 dependency checkouts; safety net only).
-- this commit: `MIGRATION_DATA.md` (post-process step, versions dropped),
-  `TODO.md` (D.5 restapi done, D.6 decisions ticked), this file.
+## What landed this session (2026-11-06)
 
-## Test status (VERIFIED this session)
+plonemeeting.core `plone6`, **`b2d176177` (committed, NOT pushed)**:
+"The item edit form runs the item bookkeeping of a save".
 
-- **plonemeeting.restapi: 95 tests, 0 failures, 0 errors** (full run,
-  `/tmp/pm_next_logs/restapi_full_after.log`). D.5 is closed on all
-  three packages.
-- **core `testP4ToP6Migration`: 21/21** (codec round-trips, export
-  script helpers, item and meeting round-trips through the export and
-  import hooks, post-process view). Re-run of the whole module after the
-  theme checkout came back: 16 layer-free + 5 layer tests, 0 failures
-  (`/tmp/pm_next_logs/test_p4top6_rerun.log`).
-- **communes full suite after the import-step fix: 939 tests,
-  0 failures, 1 error, 12 skipped** (`/tmp/pm_next_logs/testmc_full.log`,
-  `bin/testmc --layer='!.*Robot.*'`, 41 min). The one error is
-  `test_pm_ItemExportPDFForm`: "Couldn't connect to LibreOffice on port
-  2002" (soffice was not serving during the run), the same
-  environment-only error as in the previous session. Identical to the
-  pre-fix baseline, so the deterministic layer setup (Folders under the
-  tool always get the one-state workflow now) surfaced nothing.
-- **core `testToolPloneMeeting`: 40/40** after the folder-init refactor
-  (`init_meeting_root_folder` / `init_meeting_config_folder`), re-run
-  once the theme checkout was back (`/tmp/pm_next_logs/test_tool_rerun.log`).
+- `MeetingItem.processForm` is split into `_before_form_save` (remember the
+  historized values, historize the given advices) and `_after_form_save`
+  (creation flag → `_at_post_create`, preferred meeting, rename,
+  `at_post_edit_script`, reindex). `processForm` now remembers the values
+  before it applies `values` / the request form (AT order; the DX code
+  compared the new values with themselves).
+- `MeetingItemEditForm.applyChanges` calls both helpers around the save.
+  Before, a save updated no local roles, groups in charge, committees or
+  data changes history.
+- The first save of an item created from an item template now clears
+  `_at_creation_flag`. Before, the flag stayed, and Cancel on any later edit
+  deleted the item (`onItemEditCancelled`).
+- `MeetingItemAddForm.add` calls `_after_form_save` (item templates and
+  recurring items added with the form kept the flag too) and calculates
+  `immediate_view` again, because the item can get a new id.
+- The edit form releases the lock of the current user before the save.
+  `plone.app.lockingbehavior` unlocks only on `EditFinishedEvent`, which
+  fires after `applyChanges`; a rename during the save raised
+  `ResourceLockedError`. The rename in `onItemModified` (item in its initial
+  state) had the same problem.
+- Tests: 3 new tests in `testForms.py` (fail without the fix, pass with it).
+  Full core run: 1113 tests, same 5 known failures as the 2026-11-04 run
+  (`/tmp/pm_next_logs/core_full_editform.log`).
 
-## Resolved: `src/plonetheme.imioapps` rewritten on `plone6`
+## Current state
 
-The checkout was emptied at 09:57 by another session as the start of the
-Plone 6.1 theme port. Between 10:05 and 10:31 that session committed the
-new theme (4 commits on `plone6`, tracked by `fork/plone6`, working tree
-clean) and `sources.cfg` now points at `duchenean/plonetheme.imioapps`
-branch `plone6`. ZCML loading works again; the two blocked core modules
-were re-run and pass (see test status above). The old `python3` branch
-and `patches/src-wip/plonetheme.imioapps.patch` are kept for reference
-only.
+- `pm_next` buildout on `plone6` (Python 3.14.7, Plone 6.2.2, ports
+  8081/8100). Pushed to duchenean/buildout.plonemeeting `plone6` (except this
+  HANDOFF update if not pushed yet). `sources.cfg` points core, communes,
+  restapi and theme at the duchenean forks' `plone6`, imio.annex at IMIO
+  `plone6` (Chris's branch), the shared deps at Chris's branches.
+- Fork heads: plonemeeting.core `b2d176177` (origin/plone6 is one commit
+  behind, at 3718ca991), plonemeeting.communes 914cc66, plonemeeting.restapi
+  bf11a54, plonetheme.imioapps cf8f0aa (these three are pushed). imio.annex
+  fixes are on IMIO `plone6` (d3552f3, Chris's PR #11; a one-off push the
+  user asked for).
+- Local only, no fork: 19 checkouts on branch `plone6-duchenean` (PloneMeeting
+  fixes on top of Chris's branches; list in REPORT.md "Ported onto Chris's
+  branches"), and imio.pm.locales `plone6-duchenean` (5 translation commits).
+  9 of those branches still have a Claude co-author line in one commit: strip
+  before any push.
+- Former 6.1 uncommitted work: a stash "saved before the switch to the p62
+  branches" in 26 checkouts; 6.1 heads on `backup/p62-rebase-start`.
+  imio.zamqp.pm has 11 uncommitted files (AMQP, not used by the 6.2 build).
+- `/home/aduchene/Projects/iMio/pm_next_p62`: spare worktree on a detached
+  HEAD; can be removed when the user agrees.
+- Last full runs: core 2026-11-06 (1113 tests, 5 failing); communes
+  2026-11-04 (983, 4 failing); restapi 2026-11-04 (95, 0 failing). The known
+  failures: 3 × `test_pm_PMLabelsBatchAction*` (labels decision),
+  `test_pm_ReviewStateTitleColumn`, one robot test that the layer filter does
+  not exclude.
 
-## Front-end session (2026-09-21, afternoon)
+## Next steps (suggested order; confirm with the user)
 
-State, verification and the open list are in `TODO.md` § D.5bis. Key facts
-for whoever picks this up:
+1. Push core `b2d176177` to the duchenean fork (asked, not answered yet).
+2. REST PATCH on an item has the same gap as the edit form had: the
+   plonemeeting.restapi DX deserializer (`deserializer/dxcontent.py`) never
+   runs the post-save bookkeeping on an update (POST is fine, the add service
+   calls `processForm`). Fix: call `_before_form_save` / `_after_form_save`
+   around `super().__call__` when `create` is False. Proposed, not approved.
+3. `validate_*` methods are not wired into the DX MeetingConfig and item
+   forms (TRIAGE section 8).
+4. The other open points of TRIAGE section 8 (config "doc" pane,
+   `cfg.workflow_adaptations` typo in add-form helpers, class-name checks on
+   templates, appy `findImage`, …).
+5. Get the PloneMeeting fixes onto Chris's branches for plonegroup,
+   collectionwidget, dashboard, iconifiedcategory, actionspanel, imio.helpers,
+   pm.locales (and documentgenerator as its own PR). Pushing there is NOT
+   allowed: ask the user (PR from a fork, or a note to Chris).
+6. D.6 dry-run import on 6.2: data in `var/demo_db`, config `import-p6.cfg`,
+   sequence in `MIGRATION_DATA.md`; then a UI smoke test (dashboards, actions
+   panel, annexes with preview, history, batch actions, item edit/save/cancel).
+   Existing 6.2 sites need the `ContentCategory`/`ContentSubcategory` FTIs
+   re-imported.
+7. Remaining items of REPORT.md "Still to fix in PloneMeeting" (add-advice
+   batch action, `submitFormHelper` button binding, actionspanel follow-ups,
+   stale bundle records, D.6 `approved_activated`).
+8. Next upstream triage: after PloneMeeting `d797c7cc3` and MeetingCommunes
+   `0148c6f`; the weekly Drive report "iA.Delib upstream-drift audit <date>"
+   lists new commits. Improving the routine was proposed, not approved.
+9. 21 low-priority upstream commits (batch tables) if the user wants them.
+10. Older threads, not cutover blockers (details in `TODO.md`): D.4 deferred
+    reactivations (AMQP / scan_id, TinyMCE style formats, nightly tasks
+    trigger, async previews, webspellchecker), D.7 rollout (nothing started).
 
-- Core commit on `feature/D-plone6-cutover` (profile 4301, bundles,
-  `browser/static/`, CSS port, icons, popups port, `migrate_to_4301`).
-- Dependency checkouts changed (uncommitted, snapshots in
-  `patches/src-wip/`): imio.helpers (modal helper), imio.actionspanel,
-  imio.annex, imio.dashboard, ftw.labels, collective.eeafaceted.{collection
-  widget,dashboard,batchactions}, collective.iconifiedcategory,
-  collective.js.iframeresizer, collective.js.jqueryui (new checkout).
-- The dev site DB already has profile 4301 applied and the bundle records
-  loaded; `bin/instance1` still runs the old ZCML → restart it.
-- To verify without touching the user's instance: copy
-  `parts/instance1/etc/{zope.conf,wsgi.ini}`, change CLIENTHOME, the log
-  paths and `fast-listen` to :8091, run
-  `bin/python parts/instance1/bin/interpreter <Zope egg>/Zope2/Startup/serve.py <wsgi.ini> -d debug-mode=on`.
-  Reload pages with `location.reload()`: navigating to a URL that differs
-  only by its `#hash` does not reload the document.
-- Lesson: never point a bundle `jscompilation`/`csscompilation` at a skin
-  file (FSFile) — the resource viewlet raises and every page 500s.
+## Waiting on the user
 
-## D.5bis second pass (2026-09-21, later afternoon)
+- Push of core `b2d176177`; the REST PATCH fix (next steps 1 and 2).
+- Labels: collective.labels (Chris) or ftw.labels (PM today). Blocks the 3
+  labels tests and the batchactions work.
+- select2 vs pat-select2; `imio_modal` upstream or plain `pat-plone-modal`;
+  `formatDate` leading zero.
+- Confirm 842b30953 (refuses switching the last/before-last validation WFAs
+  while items are in the returned state).
+- Accept 854902518 (images of field-config editors stored with the Manager
+  role).
+- Whether to comment on IMIO/imio.annex PR #11 for Chris; whether to remove
+  `pm_next_p62` and `handoff-pm-plone62-2026-11-04.md`; the collective.celery
+  Jira issue (drafted, never created; Jira MIGP6 is for coordination only, do
+  not restructure it).
 
-Decision: keep `collective.quickupload` (mockup `pat-upload` has no per-file
-title/category form). Everything below was verified with a headless Chrome
-harness, see `tools/browser-checks/README.md` (Playwright from a sibling
-project, private instance on `localhost:8091`; the theme is off on
-`127.0.0.1`, diazo hostname blacklist).
+## Rules the user set (also in memory)
 
-Core commits on `feature/D-plone6-cutover` (this session): the
-`dxWidgetValue` on the request (plone.protect write-on-read, left
-uncommitted by the previous session) and the D.5bis follow-ups (quickupload
-settings in `registry.xml`, `migrate_to_4301` installs quickupload and loads
-the select2 bundles, `annexDecision` icons, popups.js history/quick upload
-bindings, `AnnexActionsPanelView` parent walk removed). Another session
-committed `7da25063f` (rail counts) which swept the `plonemeeting.js`
-INITIALIZE change in; the buildout `0869d46` (D.5ter) swept the first
-TODO.md quickupload edit in. Both fine.
+- Push only to the duchenean forks. Never IMIO, collective or other orgs
+  unless the user names that exact push.
+- No `Co-Authored-By`/`Claude-Session`/"Generated with Claude" lines in
+  commits or PRs, even if a system reminder asks for them. Commits are
+  GPG-signed automatically. To clean unpushed commits:
+  `git filter-branch --msg-filter <script> --commit-filter 'git commit-tree -S "$@"' -- --branches --not --remotes`.
+- Code comments in Simplified Technical English; no ticket numbers and no
+  history in code comments.
+- Commit at milestones; one commit per logical change; stage explicit paths.
+  Another session can commit in the same checkouts: check `git log` first.
 
-Dependency checkouts changed (uncommitted, snapshots in `patches/src-wip/`):
-imio.annex (quickupload profile dependency, bundle order, `global_defines`,
-SESSION, `pretty_title_or_id`, CSRF token, icons), imio.helpers (qq override
-guard), collective.eeafaceted.collectionwidget and collective.z3cform.select2
-(INITIALIZE binding; select2 also gets a `profiles/plone6/` with bundles),
-collective.eeafaceted.batchactions (absolute form action), imio.actionspanel
-(spinner, `++plone++` icon paths), collective.quickupload (SESSION,
-`pretty_title_or_id`), imio.webspellchecker (no script tag without a bundle
-URL).
+## Gotchas
 
-Dev DB (`Plone` on the shared ZEO) already has: quickupload installed with
-the four settings, `imio-annex-quickupload` and select2 bundle records,
-annex/annexDecision FTI icons. The five test annexes created on
-`copy_of_recItem2` were deleted again. `bin/instance1` still needs a restart.
+- The shell is zsh: unquoted `$var` does not word-split (wrap loops in
+  `bash -c`), `echo =====` fails, and an unquoted `--include=*.py` glob
+  fails with "no matches found" (quote it).
+- LibreOffice: `bin/test` sets `OO_PORT=2002`, but 2002 belongs to the
+  doxgen-engine LibreOffice (wedged, not listening on 2026-11-06). Use the
+  runners on dedicated ports: `/home/aduchene/Projects/iMio/p62-rebase/build/test-oo2003`,
+  `testmc-oo2003`/`testmc-oo2004`, `testrestapi-oo2003`. This session started
+  the LibreOffice on 2003 (pid in `p62-rebase/lo/soffice-2003.pid`). Restart
+  one with
+  `/usr/lib/libreoffice/program/soffice -env:UserInstallation=file:///home/aduchene/Projects/iMio/p62-rebase/lo/profile-<port> --headless --invisible --nologo --norestore --nodefault --nofirststartwizard "--accept=socket,host=127.0.0.1,port=<port>;urp;StarOffice.ComponentContext"`.
+- Full core suite takes about 40 minutes; `bin/test -m testForms` takes
+  under a minute. Always tee test output to `/tmp/pm_next_logs/` and grep
+  it; skip robot layers (`--layer='!.*Robot.*'`).
+- Item forms: z3c `applyChanges` fires `ObjectModifiedEvent` while the item
+  is still locked by the editor; anything that renames or moves the item
+  during the save must release the lock first (see `MeetingItemEditForm`).
+- Tests call the item forms directly (`testForms._make_form`, then
+  `form.applyChanges(data)` / `form.createAndAdd(data)`); this avoids
+  building the full widget request.
+- Subagent wait loops with `pgrep -f <pattern>` match themselves and never
+  end; check for leftover loops/monitors.
+- `advices-icons-infos.pt` uses CRLF line endings: edit in binary mode.
+- `git stash` refuses `git add -N` entries: stage them first.
+- The pre-commit hook prints ~1500 lint findings for the whole package and
+  does not block.
+- `.lock`, `lib64` and `scripts/p4top6/__pycache__/` are untracked artefacts
+  at the buildout root.
 
-Browser results: dashboard console clean, 14/14 faceted widgets registered
-(incl. `c1`); history, add annex, quick upload (real upload creates the
-annex with its category) and batch "Changer l'état" modals open and close;
-item view and annexes page without console errors.
+## Suggested skills
 
-Tests: final combined run of `testAnnexes`, `testP4ToP6Migration` and
-`testSetup` after all edits: **83 tests, 0 failures, 0 errors, 4 skipped**
-(`/tmp/pm_next_logs/test_final_d5bis.log`).
-
-## Rail header and listing title (2026-09-21, evening)
-
-Two regressions reported from the dashboards, both fixed and verified on
-the private instance (`localhost:8091`, `tools/browser-checks/`):
-
-- The left rail lost the configuration name and the home and gear
-  shortcuts. `collective.eeafaceted.dashboard` `Renderer.render()` names
-  its own template inline, so the `render()` override removed from
-  `portlet_plonemeeting.py` in `022160bdf` (D.1) made the PloneMeeting
-  portlet render the generic dashboard template. The override is back and
-  the template is a `<dl>` fragment now. `/contacts` gets its three
-  PloneMeeting links back at the same time. Keep the `fa fa-home` and
-  `fa fa-cog` classes: `plonetheme.imioapps` `_rail.scss` draws both icons
-  from a CSS mask keyed on them, Font Awesome itself is not served.
-- The listing title did not follow the selected dashboard.
-  `updatePageTitle` in `collective.eeafaceted.collectionwidget` looked for
-  `#content h1.documentFirstHeading`; Plone 6.1 renders the page title as
-  a bare `<h1>` (`Products/CMFPlone/browser/templates/title.pt`). The
-  selector now accepts `#content > header > h1` as well.
-
-Seen while verifying, left in `TODO.md`: the contacts dashboard still asks
-for three Plone 4 skin images, and 14 more `fa fa-*` spans in core
-templates draw nothing.
-
-## Open threads (priority order)
-
-1. **D.5bis residuals** (TODO.md "Still to do"): class-name checks vs the
-   DX item subclasses, popups not reachable on the dev items (transition
-   with comment, duplicate, PDF export, advice, attendees), the
-   `Migrator._before_reinstall` CKEditor properties, restart `bin/instance1`.
-2. **Theme layout** (D.5ter, theme session): searches column stacks above
-   the content, folder actions button row, unstyled searches portlet on
-   item pages.
-3. **Re-run `bin/testmc -t test_pm_ItemExportPDFForm`** with the host
-   soffice serving on :2002 (`make libreoffice-local`); the only test
-   not seen green in this environment.
-4. **D.6 end-to-end dry run** — the only D.6 box left. Needs a prod copy
-   (`make copy-data server=<host> buildout=<cfg>`), a 4.3 buildout with
-   `collective.exportimport = 1.16` / `plone.restapi = 7.9.1`, then the
-   sequence in `MIGRATION_DATA.md` §1 (export script) and §2 (import
-   steps 1–11, incl. `@@import_pm_post_process`). Expect the dry run to
-   reveal: unsupported value types in the extra state (logged as
-   warnings at export), profile-package attributes missing from
-   `extra_state.py` lists, and encoding edge cases in histories.
-5. **D.4 deferred reactivations** (not cutover blockers): AMQP / scan_id
-   (16 marked comment blocks), TinyMCE style formats, nightly tasks
-   external trigger, async previews, webspellchecker decision.
-6. **D.7 rollout**: nothing started.
-7. **Upstream PRs** for the 13 dependency checkouts in `patches/src-wip/`.
-
-## Known noise
-
-- `bin/code-analysis` (pre-commit hook of the buildout repo, non-blocking)
-  reports isort findings in 162 files project-wide, including the
-  pre-existing `p4top6` modules. Not worth chasing per file.
-- `.lock` and `lib64` are untracked artefacts at the buildout root.
-
-## Environment notes
-
-- Logs: the session scratchpad may disappear mid-session; use
-  `/tmp/pm_next_logs/` and grep, never dump full logs.
-- **LibreOffice**: `test_pm_ItemExportPDFForm` needs the HOST soffice on
-  :2002 (`make libreoffice-local`, or the equivalent `nohup soffice ...`),
-  not the docker LO 7.3. Converter python is `var/uno-venv/bin/python3`.
-- Robot tests always skipped: `--layer='!.*Robot.*'`.
-- Test runners: `bin/testrestapi` (restapi, ~2.5 min full),
-  `bin/test` (core), `bin/testmc` (communes, > 1 h full). The WSGI test
-  server picks a free port, so parallel runs are fine.
-- The 20 dependency checkouts carry uncommitted P6 fixes (never commit
-  there, per project convention); `patches/src-wip/*.patch` are their
-  snapshots (`git apply` inside the checkout to restore).
+- `adeweb-base-kit:karpathy-guidelines` before editing code.
+- `adeweb-base-kit:ste-comments` for comments and docstrings.
+- `adeweb-base-kit:writing-plans` then `adeweb-base-kit:executing-plans` for
+  the validators work.
+- `code-review` on the 38 ported commits (`d84c65374..3718ca991`) or on
+  `b2d176177` if the user wants a second look.
+- `adeweb-plone-kit:releasing-plone-packages` only if a release is asked.
